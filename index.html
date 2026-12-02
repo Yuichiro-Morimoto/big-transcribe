@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<meta name="theme-color" content="#ffffff" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="大きな文字起こし" />
+<link rel="icon" href="data:," />
+<title>大きな文字起こし</title>
+<style>
+  :root{
+    --bg:#ffffff;
+    --ink:#000000;
+    --ink-soft:#444444;
+    --interim:#5f5f5f;
+    --line:#9a9a9a;
+    --accent:#0056b3;
+    --accent-shadow:#003d80;
+    --stop:#b3261e;
+    --stop-shadow:#7c130d;
+    --warn-bg:#fff2b0;
+    --warn-ink:#3d2e00;
+    --transcript-size:68px;
+    --tscale:1;
+  }
+  *{ box-sizing:border-box; }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic","Noto Sans JP",sans-serif;
+    touch-action:manipulation;
+  }
+  button{ font:inherit; cursor:pointer; }
+  :focus-visible{ outline:4px solid var(--accent); outline-offset:2px; }
+  [hidden]{ display:none !important; }
+
+  .app{
+    display:flex; flex-direction:column;
+    height:100dvh;
+    padding:calc(10px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom));
+    max-width:1100px; margin:0 auto;
+  }
+
+  /* ===== 状態表示 ===== */
+  .statusbar{
+    display:flex; align-items:center; gap:12px;
+    padding:8px 6px 4px;
+  }
+  .dot{
+    width:24px; height:24px; border-radius:50%;
+    background:#8a8a8a; flex:0 0 auto;
+  }
+  .statusbar.is-live .dot{ background:#d32f2f; animation:pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{ transform:scale(1); opacity:1; } 50%{ transform:scale(1.3); opacity:.6; } }
+  @media (prefers-reduced-motion: reduce){
+    .statusbar.is-live .dot{ animation:none; }
+  }
+  .status-text{ font-size:27px; font-weight:900; letter-spacing:.02em; }
+
+  /* ===== 声の大きさメーター ===== */
+  .meter-row{
+    display:flex; align-items:center; gap:10px;
+    padding:2px 6px 6px;
+  }
+  .meter-label{ font-size:16px; font-weight:700; color:var(--ink-soft); white-space:nowrap; }
+  .meter{
+    flex:1; height:20px;
+    background:#eeeeee; border:2px solid var(--line); border-radius:999px; overflow:hidden;
+  }
+  .meter-fill{ height:100%; width:0%; background:#2e9e4f; transition:width .08s linear; }
+
+  /* ===== モード切替 ===== */
+  .tabs{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }
+  .tab{
+    border:3px solid var(--accent); background:#ffffff; color:var(--accent);
+    border-radius:16px; padding:12px 6px; min-height:64px;
+    font-size:23px; font-weight:900; line-height:1.25;
+  }
+  .tab small{ display:block; font-size:14px; font-weight:700; margin-top:2px; }
+  .tab[aria-selected="true"]{ background:var(--accent); color:#ffffff; }
+
+  /* ===== パネル共通 ===== */
+  .panel{ display:flex; flex-direction:column; flex:1; min-height:0; }
+  .howto{
+    font-size:19px; font-weight:700; line-height:1.55; color:var(--ink-soft);
+    padding:8px 6px 4px;
+  }
+
+  /* ===== 文字表示エリア ===== */
+  .stage{
+    flex:1; overflow-y:auto; min-height:0;
+    border-top:3px solid var(--line);
+    padding:16px 6px 10px;
+    -webkit-overflow-scrolling:touch;
+  }
+  .placeholder{
+    font-size:calc(var(--transcript-size) * var(--tscale) * .55);
+    font-weight:700; color:var(--ink-soft); line-height:1.6; margin:8px 0;
+  }
+  .final-line{
+    font-size:calc(var(--transcript-size) * var(--tscale));
+    font-weight:800; line-height:1.6; letter-spacing:.01em;
+    margin:0 0 26px;
+    word-break:break-all; overflow-wrap:anywhere;
+  }
+  .final-line .time{
+    display:block; font-size:16px; font-weight:700; color:var(--ink-soft);
+    letter-spacing:.06em; margin-bottom:2px;
+  }
+  .interim-line{
+    font-size:calc(var(--transcript-size) * var(--tscale));
+    font-weight:800; line-height:1.6;
+    color:var(--interim);
+    margin:0;
+    word-break:break-all; overflow-wrap:anywhere;
+  }
+  .interim-tag{
+    display:inline-block; font-size:16px; font-weight:800; vertical-align:middle;
+    background:var(--interim); color:#ffffff;
+    border-radius:8px; padding:3px 10px; margin-right:10px; letter-spacing:.05em;
+  }
+
+  /* ===== お知らせ ===== */
+  .notice{
+    margin:10px 0 0;
+    border-radius:14px; padding:14px 16px;
+    font-size:20px; font-weight:800; line-height:1.55;
+    background:var(--warn-bg); color:var(--warn-ink);
+    border:3px solid currentColor;
+  }
+
+  /* ===== メインボタン ===== */
+  .main-btn{
+    width:100%; margin-top:12px;
+    min-height:100px;
+    border:none; border-radius:22px;
+    background:var(--accent); color:#ffffff;
+    font-size:36px; font-weight:900; letter-spacing:.05em;
+    display:flex; align-items:center; justify-content:center; gap:14px;
+    box-shadow:0 6px 0 var(--accent-shadow);
+  }
+  .main-btn:active{ transform:translateY(4px); box-shadow:0 2px 0 var(--accent-shadow); }
+  .main-btn.is-stop{ background:var(--stop); box-shadow:0 6px 0 var(--stop-shadow); }
+  .main-btn.is-stop:active{ box-shadow:0 2px 0 var(--stop-shadow); }
+  .main-btn .mic-icon{ width:38px; height:38px; flex:0 0 auto; }
+
+  /* ===== 文字サイズ調整 ===== */
+  .size-row{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .size-btn{
+    border:3px solid var(--ink); background:#ffffff; color:var(--ink);
+    border-radius:16px; min-height:64px;
+    font-size:22px; font-weight:900; padding:10px 6px;
+  }
+  .size-btn:active{ background:#eeeeee; }
+  .size-btn[disabled]{ opacity:.35; }
+
+  /* ===== 伝えるモード ===== */
+  .tell-display{
+    flex:1; overflow-y:auto; min-height:0;
+    border-top:3px solid var(--line);
+    padding:16px 6px 10px;
+    display:flex; align-items:flex-start;
+  }
+  .tell-display p{
+    margin:0;
+    font-size:calc(var(--transcript-size) * var(--tscale));
+    font-weight:900; line-height:1.6;
+    word-break:break-all; overflow-wrap:anywhere;
+  }
+  .tell-display p.empty{
+    color:var(--ink-soft); font-weight:700;
+    font-size:calc(var(--transcript-size) * var(--tscale) * .55);
+  }
+  .tell-input{
+    width:100%; margin-top:10px; min-height:84px; resize:vertical;
+    font-size:24px; font-weight:700; line-height:1.5;
+    padding:14px; border-radius:16px;
+    border:3px solid var(--line); background:#ffffff; color:var(--ink);
+    font-family:inherit;
+  }
+  .tell-input:focus{ border-color:var(--accent); outline:none; }
+  .phrases{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .phrase{
+    border:3px solid var(--ink); background:#ffffff; color:var(--ink);
+    border-radius:14px; font-size:19px; font-weight:800; padding:12px 8px; line-height:1.35;
+    min-height:60px;
+  }
+  .phrase:active{ background:#eeeeee; }
+  .tell-clear{
+    margin-top:12px; width:100%; min-height:60px;
+    border:3px solid var(--stop); background:#ffffff; color:var(--stop);
+    border-radius:14px; font-size:20px; font-weight:900;
+  }
+
+  @media (orientation:landscape) and (max-height:500px){
+    :root{ --tscale:.72; }
+    .main-btn{ min-height:76px; font-size:30px; }
+    .status-text{ font-size:23px; }
+    .howto{ display:none; }
+    .tab{ min-height:52px; font-size:20px; padding:8px 6px; }
+    .size-btn{ min-height:52px; }
+  }
+  @media (max-width:640px){
+    .phrases{ grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="statusbar" id="statusbar" role="status" aria-live="polite">
+    <span class="dot" aria-hidden="true"></span>
+    <div class="status-text" id="statusText">とまっています</div>
+  </div>
+  <div class="meter-row" id="meterRow" hidden>
+    <span class="meter-label">声の大きさ</span>
+    <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="モード切替">
+    <button class="tab" role="tab" id="tabListen" aria-selected="true">聞き取る<small>相手の声を文字にする</small></button>
+    <button class="tab" role="tab" id="tabTell" aria-selected="false">文字で伝える<small>打った文字を大きく見せる</small></button>
+  </div>
+
+  <!-- 聞き取りパネル -->
+  <section class="panel" id="panelListen" role="tabpanel" aria-labelledby="tabListen">
+    <div class="howto">下のボタンを押して、相手に話してもらってください。話した言葉が、大きな文字で出てきます。<br>最初にマイクの「許可」を聞かれたら、「許可」を押してください。</div>
+
+    <div class="stage" id="stage" aria-live="polite">
+      <p class="placeholder" id="placeholder">まだ何も聞き取っていません。<br>「はじめる」を押してください。</p>
+      <div id="finals"></div>
+      <p class="interim-line" id="interimLine" hidden><span class="interim-tag">聞き取り中</span><span id="interimText"></span></p>
+    </div>
+
+    <div class="notice" id="notice" hidden></div>
+
+    <button class="main-btn" id="mainBtn">
+      <svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+      <span id="mainBtnLabel">はじめる</span>
+    </button>
+
+    <div class="size-row">
+      <button class="size-btn" id="sizeDown">文字を小さく</button>
+      <button class="size-btn" id="sizeUp">文字を大きく</button>
+    </div>
+  </section>
+
+  <!-- 伝えるパネル -->
+  <section class="panel" id="panelTell" role="tabpanel" aria-labelledby="tabTell" hidden>
+    <div class="tell-display">
+      <p class="empty" id="tellDisplay">下の欄に文字を打つと、ここに大きく表示されます。相手に見せてください。</p>
+    </div>
+    <textarea class="tell-input" id="tellInput" placeholder="ここに伝えたいことを打ってください" aria-label="伝えたいこと"></textarea>
+    <div class="phrases" id="phrases"></div>
+    <button class="tell-clear" id="tellClear">入力を消す</button>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  var statusbar = $("statusbar"), statusText = $("statusText");
+  var meterRow = $("meterRow"), meterFill = $("meterFill");
+  var stage = $("stage"), placeholder = $("placeholder"), finalsEl = $("finals");
+  var interimLine = $("interimLine"), interimText = $("interimText");
+  var mainBtn = $("mainBtn"), mainBtnLabel = $("mainBtnLabel");
+  var notice = $("notice");
+  var sizeDown = $("sizeDown"), sizeUp = $("sizeUp");
+
+  var MAX_LINES = 100;         // 画面に残す確定文の上限
+  var TROUBLE_MISS = 5;        // 結果なしの再開が何回続いたら「聞き取れていない」と伝えるか
+  var listening = false;
+  var wantListening = false;
+  var recognition = null;
+  var restartTimer = null;
+  var restartDelay = 300;
+  var missCount = 0;
+  var troubleShown = false;
+  var wakeLock = null;
+  var audioCtx = null, analyser = null, micStream = null, meterTimer = null;
+
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+  function showNotice(msg){
+    if(!msg){ notice.hidden = true; notice.textContent = ""; return; }
+    notice.textContent = msg; notice.hidden = false;
+  }
+  function fmtTime(d){
+    var m = d.getMinutes();
+    return d.getHours() + ":" + (m < 10 ? "0" : "") + m;
+  }
+  function scrollStage(){ stage.scrollTop = stage.scrollHeight; }
+
+  /* ===== 文字サイズ（5段階・保存つき） ===== */
+  var SIZE_STEPS = [44, 56, 68, 84, 100];
+  var sizeIdx = 2;
+  try{
+    var saved = window.localStorage.getItem("bt-size-idx");
+    if(saved !== null){
+      var n = parseInt(saved, 10);
+      if(!isNaN(n) && n >= 0 && n < SIZE_STEPS.length) sizeIdx = n;
+    }
+  }catch(e){}
+  function applySize(){
+    document.documentElement.style.setProperty("--transcript-size", SIZE_STEPS[sizeIdx] + "px");
+    sizeDown.disabled = (sizeIdx <= 0);
+    sizeUp.disabled = (sizeIdx >= SIZE_STEPS.length - 1);
+    try{ window.localStorage.setItem("bt-size-idx", String(sizeIdx)); }catch(e){}
+  }
+  sizeDown.addEventListener("click", function(){ if(sizeIdx > 0){ sizeIdx--; applySize(); } });
+  sizeUp.addEventListener("click", function(){ if(sizeIdx < SIZE_STEPS.length - 1){ sizeIdx++; applySize(); } });
+  applySize();
+
+  /* ===== 画面スリープ防止（WakeLock） ===== */
+  function requestWakeLock(){
+    if(!("wakeLock" in navigator)) return;
+    navigator.wakeLock.request("screen").then(function(lock){
+      wakeLock = lock;
+      lock.addEventListener("release", function(){ wakeLock = null; });
+    }).catch(function(){});
+  }
+  function releaseWakeLock(){
+    if(wakeLock){ try{ wakeLock.release(); }catch(e){} wakeLock = null; }
+  }
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible" && wantListening){
+      requestWakeLock();
+      ensureRunning();
+    }
+  });
+
+  /* ===== 音量メーター（声が届いているか目で分かるように） ===== */
+  function startMeter(){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    navigator.mediaDevices.getUserMedia({ audio:true }).then(function(stream){
+      micStream = stream;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      audioCtx = new AC();
+      var src = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      var data = new Uint8Array(analyser.frequencyBinCount);
+      meterTimer = setInterval(function(){
+        if(!analyser) return;
+        analyser.getByteFrequencyData(data);
+        var sum = 0;
+        for(var i = 0; i < data.length; i++) sum += data[i];
+        var avg = sum / data.length;
+        meterFill.style.width = Math.min(100, Math.round(avg / 90 * 100)) + "%";
+      }, 90);
+    }).catch(function(){ /* メーターは補助。失敗しても文字起こしは続ける */ });
+  }
+  function stopMeter(){
+    if(meterTimer){ clearInterval(meterTimer); meterTimer = null; }
+    meterFill.style.width = "0%";
+    if(micStream){ micStream.getTracks().forEach(function(t){ t.stop(); }); micStream = null; }
+    if(audioCtx){ audioCtx.close().catch(function(){}); audioCtx = null; }
+    analyser = null;
+  }
+
+  /* ===== 状態表示 ===== */
+  function setStatus(){
+    if(listening){
+      statusbar.classList.add("is-live");
+      statusText.textContent = troubleShown ? "うまく聞き取れていません" : "聞き取り中です";
+      mainBtnLabel.textContent = "とめる";
+      mainBtn.classList.add("is-stop");
+      meterRow.hidden = false;
+    }else{
+      statusbar.classList.remove("is-live");
+      statusText.textContent = "とまっています";
+      mainBtnLabel.textContent = "はじめる";
+      mainBtn.classList.remove("is-stop");
+      meterRow.hidden = true;
+    }
+  }
+
+  function addFinal(text){
+    text = (text || "").trim();
+    if(!text) return;
+    var now = new Date();
+    var p = document.createElement("p");
+    p.className = "final-line";
+    var t = document.createElement("span");
+    t.className = "time"; t.textContent = fmtTime(now);
+    p.appendChild(t);
+    p.appendChild(document.createTextNode(text));
+    finalsEl.appendChild(p);
+    while(finalsEl.children.length > MAX_LINES){
+      finalsEl.removeChild(finalsEl.firstChild);
+    }
+    placeholder.hidden = true;
+    if(window.navigator && navigator.vibrate){ navigator.vibrate(30); }
+    scrollStage();
+  }
+
+  function buildRecognition(){
+    var rec = new SR();
+    rec.lang = "ja-JP";
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+
+    rec.onresult = function(ev){
+      restartDelay = 300;
+      if(missCount > 0 || troubleShown){
+        missCount = 0;
+        if(troubleShown){ troubleShown = false; showNotice(""); setStatus(); }
+      }
+      var interim = "";
+      for(var i = ev.resultIndex; i < ev.results.length; i++){
+        var r = ev.results[i];
+        if(r.isFinal){ addFinal(r[0].transcript); }
+        else { interim += r[0].transcript; }
+      }
+      if(interim){
+        interimText.textContent = interim;
+        interimLine.hidden = false;
+        scrollStage();
+      }else{
+        interimLine.hidden = true;
+        interimText.textContent = "";
+      }
+    };
+    rec.onerror = function(ev){
+      if(ev.error === "not-allowed" || ev.error === "service-not-allowed"){
+        wantListening = false; listening = false; troubleShown = false;
+        releaseWakeLock(); stopMeter(); setStatus();
+        showNotice("マイクが使えませんでした。画面に出る「許可」を押してから、もう一度「はじめる」を押してください。出ない場合は、ブラウザの設定でマイクを「許可」にしてください。");
+      }else if(ev.error === "audio-capture"){
+        wantListening = false; listening = false; troubleShown = false;
+        releaseWakeLock(); stopMeter(); setStatus();
+        showNotice("マイクが見つかりませんでした。マイクのある機械で開いてください。");
+      }else if(ev.error === "network"){
+        showNotice("インターネットのつながりが弱く、聞き取りが止まることがあります。電波のよい場所でお使いください。");
+      }
+      // no-speech / aborted は無言で自動再開に任せる
+    };
+    rec.onend = function(){
+      interimLine.hidden = true;
+      interimText.textContent = "";
+      if(wantListening){
+        missCount++;
+        if(missCount >= TROUBLE_MISS && !troubleShown){
+          troubleShown = true;
+          setStatus();
+          showNotice("声が聞き取れていないようです。機械を口元に近づけるか、「とめる」を押してもう一度「はじめる」を押してください。");
+        }
+        restartTimer = setTimeout(function(){
+          if(wantListening){ ensureRunning(); }
+        }, restartDelay);
+        restartDelay = Math.min(restartDelay * 1.6, 2000);
+      }else{
+        listening = false;
+        setStatus();
+      }
+    };
+    return rec;
+  }
+
+  function ensureRunning(){
+    if(!recognition) recognition = buildRecognition();
+    try{ recognition.start(); }catch(e){ /* すでに動いている場合は無視 */ }
+  }
+
+  function startListening(){
+    if(!SR){
+      showNotice("このブラウザでは、声を文字にできません。Androidは Chrome、iPhoneは Safari で開いてください。下の「文字で伝える」は使えます。");
+      return;
+    }
+    showNotice("");
+    wantListening = true;
+    listening = true;
+    missCount = 0;
+    troubleShown = false;
+    setStatus();
+    requestWakeLock();
+    startMeter();
+    ensureRunning();
+  }
+  function stopListening(){
+    wantListening = false;
+    listening = false;
+    troubleShown = false;
+    if(restartTimer){ clearTimeout(restartTimer); restartTimer = null; }
+    if(recognition){ try{ recognition.stop(); }catch(e){} }
+    interimLine.hidden = true;
+    releaseWakeLock();
+    stopMeter();
+    setStatus();
+  }
+
+  mainBtn.addEventListener("click", function(){
+    if(wantListening){ stopListening(); } else { startListening(); }
+  });
+
+  if(!SR){
+    showNotice("このブラウザでは、声を文字にできません。Androidは Chrome、iPhoneは Safari で開いてください。下の「文字で伝える」は使えます。");
+  }
+
+  /* ===== モード切替 ===== */
+  var tabListen = $("tabListen"), tabTell = $("tabTell");
+  var panelListen = $("panelListen"), panelTell = $("panelTell");
+  function selectTab(which){
+    var isListen = (which === "listen");
+    tabListen.setAttribute("aria-selected", isListen ? "true" : "false");
+    tabTell.setAttribute("aria-selected", isListen ? "false" : "true");
+    panelListen.hidden = !isListen;
+    panelTell.hidden = isListen;
+    if(!isListen && wantListening){ stopListening(); }
+  }
+  tabListen.addEventListener("click", function(){ selectTab("listen"); });
+  tabTell.addEventListener("click", function(){ selectTab("tell"); });
+
+  /* ===== 伝えるモード ===== */
+  var tellInput = $("tellInput"), tellDisplay = $("tellDisplay");
+  function renderTell(){
+    var v = tellInput.value.trim();
+    if(v){
+      tellDisplay.textContent = v;
+      tellDisplay.classList.remove("empty");
+    }else{
+      tellDisplay.textContent = "下の欄に文字を打つと、ここに大きく表示されます。相手に見せてください。";
+      tellDisplay.classList.add("empty");
+    }
+  }
+  tellInput.addEventListener("input", renderTell);
+  $("tellClear").addEventListener("click", function(){
+    tellInput.value = ""; renderTell(); tellInput.focus();
+  });
+
+  var phraseTexts = [
+    "ありがとうございます",
+    "もう一度お願いします",
+    "ゆっくり話してください",
+    "紙に書いてください",
+    "はい、わかりました",
+    "ちょっと待ってください",
+    "耳が聞こえにくいので、文字で教えてください",
+    "助かりました"
+  ];
+  var phrasesEl = $("phrases");
+  phraseTexts.forEach(function(txt){
+    var b = document.createElement("button");
+    b.className = "phrase"; b.textContent = txt;
+    b.addEventListener("click", function(){
+      tellInput.value = txt; renderTell();
+      tellDisplay.scrollIntoView({ behavior:"smooth", block:"center" });
+    });
+    phrasesEl.appendChild(b);
+  });
+
+  setStatus();
+})();
+</script>
+</body>
+</html>
