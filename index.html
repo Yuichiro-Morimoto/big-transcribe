@@ -68,20 +68,6 @@
   }
   .meter-fill{ height:100%; width:0%; background:#2e9e4f; transition:width .08s linear; }
 
-  /* ===== モード切替（小さなセグメント） ===== */
-  .tabs{
-    display:flex; gap:0;
-    border:2px solid var(--accent); border-radius:999px; overflow:hidden;
-    flex:0 0 auto;
-  }
-  .tab{
-    border:none; background:#ffffff; color:var(--accent);
-    padding:0 14px; height:36px;
-    font-size:14px; font-weight:800; line-height:1;
-    white-space:nowrap;
-  }
-  .tab[aria-selected="true"]{ background:var(--accent); color:#ffffff; }
-
   /* ===== パネル共通 ===== */
   .panel{ display:flex; flex-direction:column; flex:1; min-height:0; }
 
@@ -134,6 +120,15 @@
   }
   #editCancel{ background:#ffffff; border:2px solid var(--ink); color:var(--ink); }
   #editApply{ background:var(--accent); border:none; color:#ffffff; }
+  .alt-area{ margin-bottom:10px; }
+  .alt-label{ font-size:13px; font-weight:800; color:var(--ink-soft); margin-bottom:6px; letter-spacing:.04em; }
+  .alt-btn{
+    display:block; width:100%; text-align:left; margin-bottom:6px;
+    background:#eef7fc; border:2px solid var(--accent); color:var(--ink);
+    border-radius:10px; padding:10px 12px;
+    font-size:18px; font-weight:700; line-height:1.45; font-family:inherit;
+  }
+  .alt-btn:active{ background:#d9edf9; }
   .interim-line{
     font-size:calc(var(--transcript-size) * var(--tscale));
     font-weight:800; line-height:1.55;
@@ -183,47 +178,9 @@
   .size-btn:active{ background:#eeeeee; }
   .size-btn[disabled]{ opacity:.35; }
 
-  /* ===== 伝えるモード ===== */
-  .tell-display{
-    flex:1; overflow-y:auto; min-height:0;
-    border-top:2px solid var(--line);
-    padding:10px 4px 8px;
-    display:flex; align-items:flex-start;
-  }
-  .tell-display p{
-    margin:0;
-    font-size:calc(var(--transcript-size) * var(--tscale));
-    font-weight:900; line-height:1.55;
-    word-break:break-all; overflow-wrap:anywhere;
-  }
-  .tell-display p.empty{
-    color:var(--ink-soft); font-weight:700;
-    font-size:20px; line-height:1.7;
-  }
-  .tell-input{
-    width:100%; margin-top:8px; min-height:52px; resize:vertical;
-    font-size:17px; font-weight:700; line-height:1.5;
-    padding:10px 12px; border-radius:12px;
-    border:2px solid var(--line); background:#ffffff; color:var(--ink);
-    font-family:inherit;
-  }
-  .tell-input:focus{ border-color:var(--accent); outline:none; }
-  .phrases{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
-  .phrase{
-    border:2px solid var(--ink); background:#ffffff; color:var(--ink);
-    border-radius:999px; font-size:14px; font-weight:800; padding:9px 14px; line-height:1.3;
-  }
-  .phrase:active{ background:#eeeeee; }
-  .tell-clear{
-    flex:1; height:56px;
-    border:2px solid var(--stop); background:#ffffff; color:var(--stop);
-    border-radius:14px; font-size:17px; font-weight:900;
-  }
-
   @media (orientation:landscape) and (max-height:500px){
     :root{ --tscale:.8; }
     .main-btn{ height:48px; }
-    .tell-clear{ height:48px; }
   }
 </style>
 </head>
@@ -234,14 +191,10 @@
     <span class="dot" aria-hidden="true"></span>
     <div class="status-text" id="statusText">とまっています</div>
     <div class="meter" id="meterRow" hidden><div class="meter-fill" id="meterFill"></div></div>
-    <div class="tabs" role="tablist" aria-label="モード切替">
-      <button class="tab" role="tab" id="tabListen" aria-selected="true">聞き取る</button>
-      <button class="tab" role="tab" id="tabTell" aria-selected="false">文字で伝える</button>
-    </div>
   </div>
 
   <!-- 聞き取りパネル -->
-  <section class="panel" id="panelListen" role="tabpanel" aria-labelledby="tabListen">
+  <section class="panel" id="panelListen">
     <div class="stage" id="stage" aria-live="polite">
       <p class="placeholder" id="placeholder">「はじめる」を押すと、話した言葉がここに大きく出ます。<br>最初にマイクの「許可」を聞かれたら、「許可」を押してください。<br>聞き間違いは、その文をタップすると直せます。</p>
       <div id="finals"></div>
@@ -252,6 +205,10 @@
 
     <div class="editbar" id="editBar" hidden>
       <label for="editInput">聞き取りを直す</label>
+      <div class="alt-area" id="altArea" hidden>
+        <div class="alt-label">他の聞き取り候補（タップで差し替え）</div>
+        <div id="altList"></div>
+      </div>
       <textarea id="editInput" rows="2"></textarea>
       <div class="edit-actions">
         <button id="editCancel" type="button">やめる</button>
@@ -266,20 +223,6 @@
       </button>
       <button class="size-btn" id="sizeDown">文字<br>小さく</button>
       <button class="size-btn" id="sizeUp">文字<br>大きく</button>
-    </div>
-  </section>
-
-  <!-- 伝えるパネル -->
-  <section class="panel" id="panelTell" role="tabpanel" aria-labelledby="tabTell" hidden>
-    <div class="tell-display">
-      <p class="empty" id="tellDisplay">下の欄に文字を打つと、ここに大きく表示されます。相手に見せてください。</p>
-    </div>
-    <textarea class="tell-input" id="tellInput" placeholder="ここに伝えたいことを打ってください" aria-label="伝えたいこと"></textarea>
-    <div class="phrases" id="phrases"></div>
-    <div class="controls">
-      <button class="tell-clear" id="tellClear">入力を消す</button>
-      <button class="size-btn" id="sizeDown2">文字<br>小さく</button>
-      <button class="size-btn" id="sizeUp2">文字<br>大きく</button>
     </div>
   </section>
 
@@ -298,7 +241,6 @@
   var mainBtn = $("mainBtn"), mainBtnLabel = $("mainBtnLabel");
   var notice = $("notice");
   var sizeDown = $("sizeDown"), sizeUp = $("sizeUp");
-  var sizeDown2 = $("sizeDown2"), sizeUp2 = $("sizeUp2");
 
   var MAX_LINES = 100;         // 画面に残す確定文の上限
   var TROUBLE_MISS = 5;        // 結果なしの再開が何回続いたら「聞き取れていない」と伝えるか
@@ -338,7 +280,6 @@
     document.documentElement.style.setProperty("--transcript-size", SIZE_STEPS[sizeIdx] + "px");
     var disDown = (sizeIdx <= 0), disUp = (sizeIdx >= SIZE_STEPS.length - 1);
     sizeDown.disabled = disDown; sizeUp.disabled = disUp;
-    sizeDown2.disabled = disDown; sizeUp2.disabled = disUp;
     try{ window.localStorage.setItem("bt-size-idx", String(sizeIdx)); }catch(e){}
   }
   function sizeStep(d){
@@ -347,8 +288,6 @@
   }
   sizeDown.addEventListener("click", function(){ sizeStep(-1); });
   sizeUp.addEventListener("click", function(){ sizeStep(1); });
-  sizeDown2.addEventListener("click", function(){ sizeStep(-1); });
-  sizeUp2.addEventListener("click", function(){ sizeStep(1); });
   applySize();
 
   /* ===== 画面スリープ防止（WakeLock） ===== */
@@ -417,12 +356,13 @@
     }
   }
 
-  function addFinal(text){
+  function addFinal(text, alts){
     text = (text || "").trim();
     if(!text) return;
     var now = new Date();
     var p = document.createElement("p");
     p.className = "final-line";
+    p._alts = alts || [];
     var t = document.createElement("span");
     t.className = "time"; t.textContent = fmtTime(now);
     p.appendChild(t);
@@ -446,6 +386,7 @@
 
   /* ===== 誤変換の修正 ===== */
   var editBar = $("editBar"), editInput = $("editInput");
+  var altArea = $("altArea"), altList = $("altList");
   var editingEl = null;
   function openEdit(p){
     if(editingEl === p && !editBar.hidden) return;
@@ -453,6 +394,16 @@
     editingEl = p;
     p.classList.add("is-editing");
     editInput.value = p.querySelector(".txt").textContent;
+    altList.innerHTML = "";
+    var curTxt = p.querySelector(".txt").textContent;
+    var alts = (p._alts || []).filter(function(a){ return a !== curTxt; });
+    altArea.hidden = (alts.length === 0);
+    alts.forEach(function(a){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "alt-btn"; b.textContent = a;
+      b.addEventListener("click", function(){ applyAlt(a); });
+      altList.appendChild(b);
+    });
     editBar.hidden = false;
     editInput.focus();
     try{ editInput.setSelectionRange(editInput.value.length, editInput.value.length); }catch(e){}
@@ -462,18 +413,28 @@
     editingEl = null;
     editBar.hidden = true;
   }
+  function markEdited(p){
+    if(!p.querySelector(".edited-mark")){
+      var m = document.createElement("span");
+      m.className = "edited-mark"; m.textContent = "修正済み";
+      p.appendChild(m);
+    }
+    var hint = p.querySelector(".edit-hint");
+    if(hint) hint.parentNode.removeChild(hint);
+  }
+  function applyAlt(a){
+    if(!editingEl) return;
+    editingEl.querySelector(".txt").textContent = a;
+    markEdited(editingEl);
+    closeEdit();
+    scrollStage();
+  }
   function applyEdit(){
     if(!editingEl) return;
     var v = editInput.value.trim();
     if(v){
       editingEl.querySelector(".txt").textContent = v;
-      if(!editingEl.querySelector(".edited-mark")){
-        var m = document.createElement("span");
-        m.className = "edited-mark"; m.textContent = "修正済み";
-        editingEl.appendChild(m);
-      }
-      var hint = editingEl.querySelector(".edit-hint");
-      if(hint) hint.parentNode.removeChild(hint);
+      markEdited(editingEl);
     }
     closeEdit();
     scrollStage();
@@ -486,7 +447,7 @@
     rec.lang = "ja-JP";
     rec.continuous = true;
     rec.interimResults = true;
-    rec.maxAlternatives = 1;
+    rec.maxAlternatives = 5;
 
     rec.onresult = function(ev){
       restartDelay = 300;
@@ -497,7 +458,15 @@
       var interim = "";
       for(var i = ev.resultIndex; i < ev.results.length; i++){
         var r = ev.results[i];
-        if(r.isFinal){ addFinal(r[0].transcript); }
+        if(r.isFinal){
+          var main = (r[0].transcript || "").trim();
+          var alts = [];
+          for(var k = 1; k < r.length; k++){
+            var a = (r[k].transcript || "").trim();
+            if(a && a !== main && alts.indexOf(a) < 0) alts.push(a);
+          }
+          addFinal(r[0].transcript, alts);
+        }
         else { interim += r[0].transcript; }
       }
       if(interim){
@@ -552,7 +521,7 @@
 
   function startListening(){
     if(!SR){
-      showNotice("このブラウザでは、声を文字にできません。Androidは Chrome、iPhoneは Safari で開いてください。下の「文字で伝える」は使えます。");
+      showNotice("このブラウザでは、声を文字にできません。Androidは Chrome、iPhoneは Safari で開いてください。");
       return;
     }
     showNotice("");
@@ -582,61 +551,8 @@
   });
 
   if(!SR){
-    showNotice("このブラウザでは、声を文字にできません。Androidは Chrome、iPhoneは Safari で開いてください。右上の「文字で伝える」は使えます。");
+    showNotice("このブラウザでは、声を文字にできません。Androidは Chrome、iPhoneは Safari で開いてください。");
   }
-
-  /* ===== モード切替 ===== */
-  var tabListen = $("tabListen"), tabTell = $("tabTell");
-  var panelListen = $("panelListen"), panelTell = $("panelTell");
-  function selectTab(which){
-    var isListen = (which === "listen");
-    tabListen.setAttribute("aria-selected", isListen ? "true" : "false");
-    tabTell.setAttribute("aria-selected", isListen ? "false" : "true");
-    panelListen.hidden = !isListen;
-    panelTell.hidden = isListen;
-    if(!isListen) closeEdit();
-    if(!isListen && wantListening){ stopListening(); }
-  }
-  tabListen.addEventListener("click", function(){ selectTab("listen"); });
-  tabTell.addEventListener("click", function(){ selectTab("tell"); });
-
-  /* ===== 伝えるモード ===== */
-  var tellInput = $("tellInput"), tellDisplay = $("tellDisplay");
-  function renderTell(){
-    var v = tellInput.value.trim();
-    if(v){
-      tellDisplay.textContent = v;
-      tellDisplay.classList.remove("empty");
-    }else{
-      tellDisplay.textContent = "下の欄に文字を打つと、ここに大きく表示されます。相手に見せてください。";
-      tellDisplay.classList.add("empty");
-    }
-  }
-  tellInput.addEventListener("input", renderTell);
-  $("tellClear").addEventListener("click", function(){
-    tellInput.value = ""; renderTell(); tellInput.focus();
-  });
-
-  var phraseTexts = [
-    "ありがとうございます",
-    "もう一度お願いします",
-    "ゆっくり話してください",
-    "紙に書いてください",
-    "はい、わかりました",
-    "ちょっと待ってください",
-    "耳が聞こえにくいので、文字で教えてください",
-    "助かりました"
-  ];
-  var phrasesEl = $("phrases");
-  phraseTexts.forEach(function(txt){
-    var b = document.createElement("button");
-    b.className = "phrase"; b.textContent = txt;
-    b.addEventListener("click", function(){
-      tellInput.value = txt; renderTell();
-      tellDisplay.scrollIntoView({ behavior:"smooth", block:"center" });
-    });
-    phrasesEl.appendChild(b);
-  });
 
   setStatus();
 })();
