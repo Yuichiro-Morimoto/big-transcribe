@@ -127,6 +127,7 @@
     flex:1; height:48px; border-radius:12px; font-size:17px; font-weight:900; font-family:inherit;
   }
   #editCancel{ background:#ffffff; border:2px solid var(--ink); color:var(--ink); }
+  #editDelete{ background:#ffffff; border:2px solid #c0392b; color:#c0392b; }
   #editApply{ background:var(--accent); border:none; color:#ffffff; }
   .alt-area{ margin-bottom:10px; }
   .alt-label{ font-size:13px; font-weight:800; color:var(--ink-soft); margin-bottom:6px; letter-spacing:.04em; }
@@ -220,6 +221,7 @@
       <textarea id="editInput" rows="2"></textarea>
       <div class="edit-actions">
         <button id="editCancel" type="button">やめる</button>
+        <button id="editDelete" type="button">この文を消す</button>
         <button id="editApply" type="button">なおす</button>
       </div>
     </div>
@@ -231,7 +233,7 @@
       </button>
       <button class="size-btn" id="sizeDown">文字<br>小さく</button>
       <button class="size-btn" id="sizeUp">文字<br>大きく</button>
-      <button class="size-btn" id="clearBtn" aria-label="字幕を全部消す">
+      <button class="size-btn" id="clearBtn" aria-label="最後の1行を消す">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:0 auto 2px;"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
         消す
       </button>
@@ -302,14 +304,15 @@
   sizeUp.addEventListener("click", function(){ sizeStep(1); });
   applySize();
 
-  /* ===== 字幕を全部消す ===== */
+  /* ===== 字幕を1行ずつ消す（最後の行から） ===== */
   var clearBtn = $("clearBtn");
   clearBtn.addEventListener("click", function(){
-    while(finalsEl.firstChild) finalsEl.removeChild(finalsEl.firstChild);
-    interimText.textContent = "";
-    interimLine.hidden = true;
-    if(typeof closeEdit === "function") closeEdit();
-    placeholder.hidden = false;
+    var last = finalsEl.lastElementChild;
+    if(last){
+      if(editingEl === last && typeof closeEdit === "function") closeEdit();
+      finalsEl.removeChild(last);
+    }
+    if(!finalsEl.children.length) placeholder.hidden = false;
     scrollStage();
   });
 
@@ -464,6 +467,12 @@
   }
   $("editApply").addEventListener("click", applyEdit);
   $("editCancel").addEventListener("click", closeEdit);
+  $("editDelete").addEventListener("click", function(){
+    if(editingEl && editingEl.parentNode) editingEl.parentNode.removeChild(editingEl);
+    closeEdit();
+    if(!finalsEl.children.length) placeholder.hidden = false;
+    scrollStage();
+  });
 
   function buildRecognition(){
     var rec = new SR();
