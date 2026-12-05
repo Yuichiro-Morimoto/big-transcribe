@@ -100,10 +100,10 @@
     display:block; font-size:13px; font-weight:700; color:var(--ink-soft);
     letter-spacing:.06em; margin-bottom:2px;
   }
-  .final-line{ cursor:pointer; position:relative; padding-right:60px; }
+  .final-line{ cursor:pointer; }
   .final-line .line-del{
-    position:absolute; right:0; top:0; width:52px; height:52px;
-    display:flex; align-items:center; justify-content:center;
+    display:inline-flex; align-items:center; justify-content:center;
+    width:52px; height:52px; margin-left:10px; vertical-align:middle;
     background:transparent; border:none; border-radius:12px; color:#c0392b;
     cursor:pointer; padding:0;
   }
@@ -385,10 +385,6 @@
     var txt = document.createElement("span");
     txt.className = "txt"; txt.textContent = text;
     p.appendChild(txt);
-    var hint = document.createElement("span");
-    hint.className = "edit-hint"; hint.textContent = "✎";
-    hint.setAttribute("aria-hidden", "true");
-    p.appendChild(hint);
     var del = document.createElement("button");
     del.type = "button"; del.className = "line-del";
     del.setAttribute("aria-label", "この行を消す");
