@@ -61,25 +61,6 @@
     --interim-tag-ink:#000000;
     --accent-ink:#000000;
   }
-  /* 黒背景・黄文字（弱視・まぶしさ対策） */
-  :root[data-theme="darkyellow"]{
-    --bg:#000000;
-    --ink:#ffe600;
-    --ink-soft:#e6cf4d;
-    --interim:#cbb93f;
-    --line:#5a5a5a;
-    --accent:#5ea9ff;
-    --accent-shadow:#2f5d94;
-    --warn-bg:#4d3f00;
-    --warn-ink:#ffe97a;
-    --meter-bg:#333333;
-    --del:#ff8a80;
-    --del-bg:#3a1512;
-    --edit-bg:#12283d;
-    --alt-active:#1d3d5c;
-    --interim-tag-ink:#000000;
-    --accent-ink:#000000;
-  }
   *{ box-sizing:border-box; }
   html{ -webkit-text-size-adjust:100%; }
   body{
@@ -258,7 +239,7 @@
 (function(){
   try{
     var t = window.localStorage.getItem("bt-theme");
-    if(t === "dark" || t === "darkyellow"){
+    if(t === "dark"){
       document.documentElement.setAttribute("data-theme", t);
     }
   }catch(e){}
@@ -375,8 +356,7 @@
   /* ===== 画面テーマ（色・背景の切替／保存つき） ===== */
   var THEMES = [
     { id:"light",      label:"色：白地" },
-    { id:"dark",       label:"色：黒地" },
-    { id:"darkyellow", label:"色：黒地・黄" }
+    { id:"dark",       label:"色：黒地" }
   ];
   var themeBtn = $("themeBtn");
   var themeIdx = 0;
