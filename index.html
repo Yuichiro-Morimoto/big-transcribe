@@ -230,6 +230,13 @@
   .size-btn:active{ background:var(--meter-bg); }
   .size-btn[disabled]{ opacity:.35; }
 
+  /* ===== バグ報告リンク（小さく） ===== */
+  .bug-report{
+    margin-top:6px; text-align:center;
+    font-size:13px; font-weight:700;
+  }
+  .bug-report a{ color:var(--ink-soft); }
+
   @media (orientation:landscape) and (max-height:500px){
     :root{ --tscale:.8; }
     .main-btn{ height:48px; }
@@ -288,7 +295,9 @@
       <button class="size-btn" id="sizeDown">文字<br>小さく</button>
       <button class="size-btn" id="sizeUp">文字<br>大きく</button>
     </div>
-  </section><p style="text-align:center;font-size:14px;margin:10px 0 14px;"><a href="https://docs.google.com/forms/d/e/1FAIpQLScdz7cDNRCW41zIPRtqGhed3MM42MuvwXoT00xJ8WqKfRh-RA/viewform?usp=pp_url&entry.445705970=%E3%83%86%E3%83%AC%E3%83%93%E9%9F%B3%E3%82%92%E6%8B%BE%E3%82%8F%E3%81%AA%E3%81%84%E6%96%87%E5%AD%97%E8%B5%B7%E3%81%93%E3%81%97" style="color:var(--accent);">不具合の報告・ご意見</a></p>
+
+    <p class="bug-report"><a href="https://docs.google.com/forms/d/e/1FAIpQLScdz7cDNRCW41zIPRtqGhed3MM42MuvwXoT00xJ8WqKfRh-RA/viewform?usp=pp_url&amp;entry.445705970=%E3%83%86%E3%83%AC%E3%83%93%E9%9F%B3%E3%82%92%E6%8B%BE%E3%82%8F%E3%81%AA%E3%81%84%E6%96%87%E5%AD%97%E8%B5%B7%E3%81%93%E3%81%97" target="_blank" rel="noopener">不具合・ご意見はこちら</a></p>
+  </section>
 
 </div>
 
