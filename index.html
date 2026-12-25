@@ -106,35 +106,35 @@
     font-size:13px; font-weight:900; white-space:nowrap;
   }
   .theme-btn:active{ background:var(--meter-bg); }
-  #mikawaBtn{
+  .mikawa-group{
     margin-left:auto;
-    display:inline-flex; align-items:center; gap:8px;
-    min-height:52px; padding:6px 10px 6px 14px;
-    border:3px solid var(--ink); border-radius:999px;
-    background:var(--bg); color:var(--ink);
-    font-size:17px; font-weight:900; white-space:nowrap;
+    display:inline-flex; align-items:center; gap:6px;
+    white-space:nowrap;
   }
-  #mikawaBtn .mikawa-state{
-    display:inline-flex; align-items:center; justify-content:center;
-    min-width:58px; min-height:36px; padding:2px 10px;
-    border-radius:999px; font-size:17px; font-weight:900; letter-spacing:.06em;
-    background:#e5e5e5; color:#555555; border:2px solid #999999;
+  .mikawa-label{ font-size:17px; font-weight:900; }
+  .mikawa-seg{
+    display:inline-flex; border:3px solid var(--ink); border-radius:999px;
+    overflow:hidden; background:var(--bg);
   }
-  #mikawaBtn[aria-pressed="true"]{
-    background:#e8f5e9; border-color:#1b7a2e; color:#0d4d1a;
+  .mikawa-seg button{
+    min-width:68px; min-height:52px; padding:6px 14px;
+    border:none; background:transparent; color:var(--ink-soft);
+    font-size:18px; font-weight:900; letter-spacing:.06em;
+    touch-action:manipulation; -webkit-tap-highlight-color:transparent;
   }
-  #mikawaBtn[aria-pressed="true"] .mikawa-state{
-    background:#1b7a2e; color:#ffffff; border-color:#1b7a2e;
+  .mikawa-seg button + button{ border-left:2px solid var(--line); }
+  .mikawa-seg button:active{ transform:scale(.96); }
+  .mikawa-seg button[aria-pressed="true"]{
+    background:#1b7a2e; color:#ffffff;
   }
-  #mikawaBtn[aria-pressed="false"]{ opacity:.85; }
-  :root[data-theme="dark"] #mikawaBtn[aria-pressed="true"]{
-    background:#12351a; border-color:#4caf50; color:#c8f7cd;
+  #mikawaOffBtn[aria-pressed="true"]{
+    background:#555555; color:#ffffff;
   }
-  :root[data-theme="dark"] #mikawaBtn .mikawa-state{
-    background:#333333; color:#bbbbbb; border-color:#777777;
+  :root[data-theme="dark"] .mikawa-seg button[aria-pressed="true"]{
+    background:#2e9e4f; color:#ffffff;
   }
-  :root[data-theme="dark"] #mikawaBtn[aria-pressed="true"] .mikawa-state{
-    background:#2e9e4f; color:#ffffff; border-color:#2e9e4f;
+  :root[data-theme="dark"] #mikawaOffBtn[aria-pressed="true"]{
+    background:#777777; color:#ffffff;
   }
   .topbar{ flex-wrap:wrap; }
   .meter{
@@ -303,7 +303,13 @@
     <span class="dot" aria-hidden="true"></span>
     <div class="status-text" id="statusText">とまっています</div>
     <div class="meter" id="meterRow" hidden><div class="meter-fill" id="meterFill"></div></div>
-    <button id="mikawaBtn" type="button" aria-pressed="true" aria-label="三河弁モード ON。タップでOFFに切り替え"><span>三河弁</span><span class="mikawa-state" id="mikawaState">ON</span></button>
+    <div class="mikawa-group" role="group" aria-label="三河弁モードのON・OFF">
+      <span class="mikawa-label" aria-hidden="true">三河弁</span>
+      <span class="mikawa-seg">
+        <button id="mikawaOnBtn" type="button" aria-pressed="true" aria-label="三河弁モードをONにする">ON</button>
+        <button id="mikawaOffBtn" type="button" aria-pressed="false" aria-label="三河弁モードをOFFにする">OFF</button>
+      </span>
+    </div>
     <button class="theme-btn" id="themeBtn" type="button" aria-label="画面の色を変える">色：白地</button>
   </div>
 
@@ -499,18 +505,19 @@
     if(savedMikawa === "off") mikawaOn = false;
     if(savedMikawa === "on") mikawaOn = true;
   }catch(e){}
-  var mikawaBtn = $("mikawaBtn");
+  var mikawaOnBtn = $("mikawaOnBtn"), mikawaOffBtn = $("mikawaOffBtn");
   function applyMikawaBtn(){
-    var stateEl = $("mikawaState");
-    if(stateEl) stateEl.textContent = mikawaOn ? "ON" : "OFF";
-    mikawaBtn.setAttribute("aria-pressed", String(mikawaOn));
-    mikawaBtn.setAttribute("aria-label", mikawaOn ? "三河弁モード ON。タップでOFFに切り替え" : "三河弁モード OFF。タップでONに切り替え");
+    mikawaOnBtn.setAttribute("aria-pressed", String(mikawaOn));
+    mikawaOffBtn.setAttribute("aria-pressed", String(!mikawaOn));
     try{ window.localStorage.setItem("bt-mikawa", mikawaOn ? "on" : "off"); }catch(e){}
   }
-  mikawaBtn.addEventListener("click", function(){
-    mikawaOn = !mikawaOn;
+  function setMikawa(on){
+    mikawaOn = !!on;
     applyMikawaBtn();
-  });
+    if(navigator.vibrate){ try{ navigator.vibrate(10); }catch(e){} }
+  }
+  mikawaOnBtn.addEventListener("click", function(){ setMikawa(true); });
+  mikawaOffBtn.addEventListener("click", function(){ setMikawa(false); });
   applyMikawaBtn();
   function mikawaConvert(text){
     if(!mikawaOn || !text) return text;
