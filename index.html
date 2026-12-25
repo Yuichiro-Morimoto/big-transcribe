@@ -100,13 +100,14 @@
   .status-text{ font-size:16px; font-weight:800; white-space:nowrap; }
   .theme-btn{
     flex:0 0 auto;
-    margin-left:auto;
     height:44px; padding:0 12px;
     border:2px solid var(--ink); background:var(--bg); color:var(--ink);
     border-radius:10px;
     font-size:13px; font-weight:900; white-space:nowrap;
   }
   .theme-btn:active{ background:var(--meter-bg); }
+  #mikawaBtn{ margin-left:auto; }
+  .theme-btn[aria-pressed="true"]{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
   .meter{
     flex:1; height:8px; min-width:40px;
     background:var(--meter-bg); border:1px solid var(--line); border-radius:999px; overflow:hidden;
@@ -273,13 +274,14 @@
     <span class="dot" aria-hidden="true"></span>
     <div class="status-text" id="statusText">とまっています</div>
     <div class="meter" id="meterRow" hidden><div class="meter-fill" id="meterFill"></div></div>
+    <button class="theme-btn" id="mikawaBtn" type="button" aria-pressed="true" aria-label="三河弁モードを切り替える">三河弁：入</button>
     <button class="theme-btn" id="themeBtn" type="button" aria-label="画面の色を変える">色：白地</button>
   </div>
 
   <!-- 聞き取りパネル -->
   <section class="panel" id="panelListen">
     <div class="stage" id="stage" aria-live="polite">
-      <p class="placeholder" id="placeholder">「はじめる」を押すと、話した言葉がここに大きく出ます。<br>スマホを口元に近づけて話すと、近くの声を中心に拾いやすくなります。テレビの音を拾うこともあるので、テレビの音は小さくしてください。<br>最初にマイクの「許可」を聞かれたら、「許可」を押してください。<br>聞き間違いは、その文をタップすると直せます。</p>
+      <p class="placeholder" id="placeholder">「はじめる」を押すと、話した言葉がここに大きく出ます。<br>スマホを口元に近づけて話すと、近くの声を中心に拾いやすくなります。テレビの音を拾うこともあるので、テレビの音は小さくしてください。<br>最初にマイクの「許可」を聞かれたら、「許可」を押してください。<br>聞き間違いは、その文をタップすると直せます。<br>三河弁モードでは、「〜だに」が「谷」に誤変換されても戻して表示します。</p>
       <div id="finals"></div>
       <p class="interim-line" id="interimLine" hidden><span class="interim-tag">聞き取り中</span><span id="interimText"></span></p>
     </div>
@@ -423,6 +425,75 @@
   themeBtn.addEventListener("click", function(){
     themeIdx = (themeIdx + 1) % THEMES.length;
     applyTheme();
+
+  /* ===== 三河弁モード（誤変換の戻し＋辞書） ===== */
+  var MIKAWA_ENTRIES = [
+    [["じゃないか","じゃん"],["じゃない","じゃん"]],
+    [["だろう","だら"],["でしょう","だら"]],
+    [["なさい","りん"]],
+    [["していない","しとらん"],["してない","しとらん"],["している","しとる"],["してる","しとる"]],
+    [["しない","せん"]],
+    [["だから","だもんで"],["なので","だもんで"]],
+    [["自転車","けった"]],
+    [["休み時間","放課"]],
+    [["それじゃあ","ほいじゃあ"]],
+    [["捨てておいて","ぶちゃっといて"],["捨てる","ぶちゃる"]],
+    [["とても","でら"],["すごく","でら"]],
+    [["もっと","まっと"]],
+    [["疲れた","えらい"],["しんどい","えらい"]],
+    [["暖かい","ぬくとい"]],
+    [["怖い","おそがい"]],
+    [["知らない","知らん"],["わからない","わからん"],["分からない","分からん"],["来ない","来ん"],["行かない","行かん"],["できない","できん"],["食べない","食べん"],["見ない","見ん"]]
+  ];
+  var MIKAWA_RULES = [];
+  MIKAWA_ENTRIES.forEach(function(rules){
+    rules.forEach(function(r){ MIKAWA_RULES.push({ from:r[0], to:r[1] }); });
+  });
+  MIKAWA_RULES.sort(function(a,b){ return b.from.length - a.from.length; });
+  /* 「〜だに」が同音の「谷」に誤変換された形を戻す条件判定（地名・谷間などは対象外） */
+  function taniRestoreAt(text, i){
+    if(text[i] !== "谷") return false;
+    var next = text[i + 1] || "";
+    if(next && !/[。！？、\s]/.test(next)) return false;
+    var prev = text.slice(0, i);
+    if(!prev) return false;
+    if(/(渋|世田|日比|ヶ|ケ)$/.test(prev)) return false;
+    if(/(そう|ほんと|本当|雨|明日|今日|昨日|ここ|そこ|あそこ|これ|それ|あれ)$/.test(prev)) return true;
+    if(/[一-龠ぁ-んァ-ヶ][くるい]$/.test(prev)) return true;
+    return false;
+  }
+  var mikawaOn = true;
+  try{
+    var savedMikawa = window.localStorage.getItem("bt-mikawa");
+    if(savedMikawa === "off") mikawaOn = false;
+    if(savedMikawa === "on") mikawaOn = true;
+  }catch(e){}
+  var mikawaBtn = $("mikawaBtn");
+  function applyMikawaBtn(){
+    mikawaBtn.textContent = mikawaOn ? "三河弁：入" : "三河弁：切";
+    mikawaBtn.setAttribute("aria-pressed", String(mikawaOn));
+    try{ window.localStorage.setItem("bt-mikawa", mikawaOn ? "on" : "off"); }catch(e){}
+  }
+  mikawaBtn.addEventListener("click", function(){
+    mikawaOn = !mikawaOn;
+    applyMikawaBtn();
+  });
+  applyMikawaBtn();
+  function mikawaConvert(text){
+    if(!mikawaOn || !text) return text;
+    var out = "";
+    var i = 0;
+    while(i < text.length){
+      if(taniRestoreAt(text, i)){ out += "だに"; i += 1; continue; }
+      var hit = null;
+      for(var k = 0; k < MIKAWA_RULES.length; k++){
+        if(text.startsWith(MIKAWA_RULES[k].from, i)){ hit = MIKAWA_RULES[k]; break; }
+      }
+      if(hit){ out += hit.to; i += hit.from.length; }
+      else { out += text[i]; i += 1; }
+    }
+    return out;
+  }
   });
   applyTheme();
 
@@ -648,9 +719,9 @@
             var a = (r[k].transcript || "").trim();
             if(a && a !== main && alts.indexOf(a) < 0) alts.push(a);
           }
-          addFinal(r[0].transcript, alts);
+          addFinal(mikawaConvert(main), alts.map(function(a){ return mikawaConvert(a); }));
         }
-        else { interim += r[0].transcript; }
+        else { interim += mikawaConvert(r[0].transcript); }
       }
       if(interim){
         interimText.textContent = interim;
