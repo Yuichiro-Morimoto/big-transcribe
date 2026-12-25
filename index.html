@@ -487,17 +487,20 @@
     rules.forEach(function(r){ MIKAWA_RULES.push({ from:r[0], to:r[1] }); });
   });
   MIKAWA_RULES.sort(function(a,b){ return b.from.length - a.from.length; });
-  /* 「〜だに」が同音の「谷」に誤変換された形を戻す条件判定（地名・谷間などは対象外） */
+  /* 「〜だに」が同音の「谷」に誤変換された形を戻す条件判定（地名・谷間などは対象外）。
+     三河弁モードでは文末・句読点直前の「〜谷」は原則「〜だに」に戻す。
+     「渋谷」「世田谷」「大谷」等の地名・姓、「谷間」のように後ろに続く「谷」、
+     「山の谷」のような助詞の後の「谷」は対象外。 */
   function taniRestoreAt(text, i){
     if(text[i] !== "谷") return false;
     var next = text[i + 1] || "";
     if(next && !/[。！？、\s]/.test(next)) return false;
     var prev = text.slice(0, i);
     if(!prev) return false;
-    if(/(渋|世田|日比|ヶ|ケ)$/.test(prev)) return false;
-    if(/(そう|ほんと|本当|雨|明日|今日|昨日|ここ|そこ|あそこ|これ|それ|あれ)$/.test(prev)) return true;
-    if(/[一-龠ぁ-んァ-ヶ][くるい]$/.test(prev)) return true;
-    return false;
+    /* 最小限の例外: 地名・姓として定着した形と「〜の谷」だけ残す */
+    if(/(^|[^一-龠ぁ-んァ-ヶー])(渋|世田|日比|ヶ|ケ|大|小|中|西|東|南|北|深|長|荒|熊|神|金|水|土)$/.test(prev)) return false;
+    if(/の$/.test(prev)) return false;
+    return true;
   }
   var mikawaOn = true;
   try{
